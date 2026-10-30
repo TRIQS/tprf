@@ -30,9 +30,10 @@ import numpy as np
 
 from h5 import HDFArchive
 
-from triqs.gf import Gf, MeshImFreq, MeshProduct, BlockGf
-from triqs.gf.tools import fit_legendre
-from triqs.gf.gf_fnt import enforce_discontinuity
+from triqs.gfs import Gf, BlockGf
+from triqs.mesh import MeshImFreq, MeshProduct
+from triqs.gfs.tools import fit_legendre
+from triqs.gfs.gf_fnt import enforce_discontinuity
 
 from triqs_tprf.lattice import lattice_dyson_g0_wk, solve_rpa_PH, construct_phi_wk
 from triqs_tprf.tight_binding import create_model_for_tests
@@ -129,7 +130,7 @@ def legendre_filter(G_tau, order=100, G_l_cut=1e-19):
 # ----------------------------------------------------------------------
 def G2_loc_fixed_fermionic_window_python(g2, nwf):
 
-    """ Limit the last two fermionic freqiencies of a three
+    r""" Limit the last two fermionic frequencies of a three
     frequency Green's function object :math:`G(\omega, \nu, \nu')`
     to ``nwf``. """
 
@@ -140,8 +141,8 @@ def G2_loc_fixed_fermionic_window_python(g2, nwf):
     assert(n//2 >= nwf)
 
     
-    mesh_iw = MeshImFreq(beta=beta, S='Boson', n_max=nw)
-    mesh_inu = MeshImFreq(beta=beta, S='Fermion', n_max=nwf)
+    mesh_iw = MeshImFreq(beta=beta, statistic='Boson', n_iw=nw)
+    mesh_inu = MeshImFreq(beta=beta, statistic='Fermion', n_iw=nwf)
     mesh_prod = MeshProduct(mesh_iw, mesh_inu, mesh_inu)
 
     g2_out = Gf(mesh=mesh_prod, target_shape=g2.target_shape)
@@ -179,7 +180,7 @@ def create_eliashberg_ingredients(p):
     kmesh = H.get_kmesh(n_k=[p.nk] * p.dim + [1] * (3 - p.dim))
     e_k = H.fourier(kmesh)
 
-    wmesh = MeshImFreq(beta=p.beta, S="Fermion", n_max=p.nw)
+    wmesh = MeshImFreq(beta=p.beta, statistic="Fermion", n_iw=p.nw)
     g0_wk = lattice_dyson_g0_wk(mu=p.mu, e_k=e_k, mesh=wmesh)
 
     chi0_wk = imtime_bubble_chi0_wk(g0_wk, nw=p.nw)
@@ -213,7 +214,7 @@ def create_g0_wk_for_test_model(p):
     kmesh = H.get_kmesh(n_k=[p.nk] * p.dim + [1] * (3 - p.dim))
     e_k = H.fourier(kmesh)
 
-    wmesh = MeshImFreq(beta=p.beta, S="Fermion", n_max=p.nw)
+    wmesh = MeshImFreq(beta=p.beta, statistic="Fermion", n_iw=p.nw)
     g0_wk = lattice_dyson_g0_wk(mu=p.mu, e_k=e_k, mesh=wmesh)
 
     return g0_wk

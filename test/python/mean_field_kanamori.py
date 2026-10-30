@@ -76,8 +76,9 @@ e_k = t_r.fourier(kmesh)
 nw = 20
 beta = 0.544
 
-from triqs.gf import MeshImFreq, Idx
-wmesh = MeshImFreq(beta=beta, S='Fermion', n_max=nw)
+from triqs.gfs import Idx
+from triqs.mesh import MeshImFreq
+wmesh = MeshImFreq(beta=beta, statistic='Fermion', n_iw=nw)
 
 from triqs_tprf.lattice import lattice_dyson_g0_wk
 g0_wk = lattice_dyson_g0_wk(mu=0., e_k=e_k, mesh=wmesh)

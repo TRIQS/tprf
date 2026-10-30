@@ -35,8 +35,11 @@ namespace triqs_tprf {
 // ----------------------------------------------------
 // chi0 bubble in DLR imaginary time
 
-chi_Dtr_t chi0_tr_from_grt_PH(g_Dtr_cvt g_tr, bool symmetrize) {
+chi_Dtr_t chi0_tr_from_grt_PH(g_Dtr_cvt g_tr, g_Dtr_cvt g_bwd_tr) {
 
+  assert( g_tr.mesh() == g_bwd_tr.mesh() );
+  assert( g_tr.target() == g_bwd_tr.target() );
+  
   auto _ = all_t{};
 
   auto tmesh = std::get<0>(g_tr.mesh());
@@ -45,7 +48,7 @@ chi_Dtr_t chi0_tr_from_grt_PH(g_Dtr_cvt g_tr, bool symmetrize) {
   int nb = g_tr.target().shape()[0];
   double beta = tmesh.beta();
 
-  dlr_imtime btmesh{beta, Boson, tmesh.w_max(), tmesh.eps(), symmetrize};
+  dlr_imtime btmesh{beta, Boson, tmesh.w_max(), tmesh.eps(), tmesh.symmetrize()};
   chi_Dtr_t chi0_tr{{btmesh, rmesh}, {nb, nb, nb, nb}};
 
   auto g_target = g_tr.target();
@@ -64,7 +67,7 @@ chi_Dtr_t chi0_tr_from_grt_PH(g_Dtr_cvt g_tr, bool symmetrize) {
 #pragma omp critical
     {
       g_pr_t = g_tr[_, r];
-      g_mr_t = g_tr(_, -r);
+      g_mr_t = g_bwd_tr(_, -r);
     }
 
     auto g_pr_c = make_gf_dlr(g_pr_t);
@@ -82,10 +85,152 @@ chi_Dtr_t chi0_tr_from_grt_PH(g_Dtr_cvt g_tr, bool symmetrize) {
   return chi0_tr;
 }
 
+chi_Dtr_t chi0_tr_from_grt_PH(g_Dtr_cvt g_tr) {
+  return chi0_tr_from_grt_PH(g_tr, g_tr);
+}
+    
+// ----------------------------------------------------
+// chi0 bubble in DLR imaginary time
+// -- specialization for w=0 (static bubble susceptibility)
+
+chi_wr_t chi0_w0r_from_grt_PH(g_Dtr_cvt g_tr, g_Dtr_cvt g_bwd_tr) {
+
+  assert( g_tr.mesh() == g_bwd_tr.mesh() );
+  assert( g_tr.target() == g_bwd_tr.target() );
+
+  auto _ = all_t{};
+
+  auto tmesh = std::get<0>(g_tr.mesh());
+  auto rmesh = std::get<1>(g_tr.mesh());
+
+  int nb = g_tr.target().shape()[0];
+  double beta = tmesh.beta();
+
+  dlr_imtime btmesh{beta, Boson, tmesh.w_max(), tmesh.eps(), tmesh.symmetrize()};
+
+  imfreq bmesh{beta, Boson, 1};
+  chi_wr_t chi0_w0r{{bmesh, rmesh}, {nb, nb, nb, nb}};
+
+  auto g_target = g_tr.target();
+  auto chi_target = chi0_w0r.target();
+
+  auto arr = mpi_view(rmesh);
+
+#pragma omp parallel for
+  for (unsigned int idx = 0; idx < arr.size(); idx++) {
+    auto & r = arr[idx];
+
+    auto chi0_t = make_gf<dlr_imtime>(btmesh, chi_target);
+    auto g_pr_t = make_gf<dlr_imtime>(tmesh, g_target);
+    auto g_mr_t = make_gf<dlr_imtime>(tmesh, g_target);
+
+#pragma omp critical
+    {
+      g_pr_t = g_tr[_, r];
+      g_mr_t = g_bwd_tr(_, -r);
+    }
+
+    auto g_pr_c = make_gf_dlr(g_pr_t);
+    auto g_mr_c = make_gf_dlr(g_mr_t);
+
+    for (auto t : tmesh)
+      chi0_t[t](a, b, c, d) << g_pr_c(t)(d, a) * g_mr_c(beta - t)(b, c);
+
+    auto I = integrate_dlr_tau(chi0_t);
+
+#pragma omp critical
+    chi0_w0r[0, r] = I;
+  }
+
+  chi0_w0r = mpi::all_reduce(chi0_w0r);
+
+  return chi0_w0r;
+}
+
+chi_wr_t chi0_w0r_from_grt_PH(g_Dtr_cvt g_tr) {
+  return chi0_w0r_from_grt_PH(g_tr, g_tr);
+}
+
+target_value_t<chi_t_t>::regular_type integrate_dlr_tau(chi_Dt_cvt chi_t) {
+
+  auto chi_x = make_gf_dlr(chi_t);
+
+  auto I = zeros<dcomplex>(chi_x.target_shape());
+  for(int l = 0; l < chi_x.mesh().size(); ++l) {
+    auto w = chi_x.mesh().dlr_freq()[l];
+    auto k0 = cppdlr::k_it(0, w);
+    auto k1 = cppdlr::k_it(1, w);
+    I += chi_x.mesh().beta() * (k0 - k1) / w * chi_x[l];
+  }
+
+  return I;
+}
+
 // ----------------------------------------------------
 // chi0 bubble in imaginary time
 
+chi_tr_t chi0_tr_from_grt_PH(g_tr_cvt g_tr, g_tr_cvt g_bwd_tr) {
+
+  assert( g_tr.mesh() == g_bwd_tr.mesh() );
+  assert( g_tr.target() == g_bwd_tr.target() );
+
+  auto _ = all_t{};
+
+  auto tmesh = std::get<0>(g_tr.mesh());
+  auto rmesh = std::get<1>(g_tr.mesh());
+
+  int nb = g_tr.target().shape()[0];
+  int ntau = tmesh.size();
+  double beta = tmesh.beta();
+
+  chi_tr_t chi0_tr{{{beta, Boson, ntau}, rmesh}, {nb, nb, nb, nb}};
+
+  auto g_target = g_tr.target();
+  auto chi_target = chi0_tr.target();
+  
+  // -- This does not work on the boundaries!! The eval wraps to the other
+  // regime!
+  // -- gt(beta) == gt(beta + 0^+)
+  // chi0_tr(tau, r)(a, b, c, d) << g_tr(tau, r)(d, a) * g_tr(-tau, -r)(b, c);
+
+  //for (auto r : rmesh) {
+
+  auto arr = mpi_view(rmesh);
+
+#pragma omp parallel for 
+  for (unsigned int idx = 0; idx < arr.size(); idx++) {
+    auto &r = arr[idx];
+
+    auto chi0_t = make_gf<imtime>({beta, Boson, ntau}, chi_target);
+    auto g_pr_t = make_gf<imtime>(tmesh, g_target);
+    auto g_mr_t = make_gf<imtime>(tmesh, g_target);
+
+#pragma omp critical
+    {
+      g_pr_t = g_tr[_, r];
+      g_mr_t = g_bwd_tr(_, -r);
+    }
+
+    for (auto t : tmesh) chi0_t[t](a, b, c, d) << g_pr_t(t)(d, a) * g_mr_t(beta - t)(b, c);
+
+#pragma omp critical
+    chi0_tr[_, r] = chi0_t;
+  }
+
+  chi0_tr = mpi::all_reduce(chi0_tr);
+
+  return chi0_tr;
+}
+
 chi_tr_t chi0_tr_from_grt_PH(g_tr_cvt g_tr) {
+  return chi0_tr_from_grt_PH(g_tr, g_tr);
+}
+
+// -- memory optimized version for smaller nw 
+chi_wr_t chi0_wr_from_grt_PH(g_tr_cvt g_tr, g_tr_cvt g_bwd_tr, int nw=1) {
+
+  assert( g_tr.mesh() == g_bwd_tr.mesh() );
+  assert( g_tr.target() == g_bwd_tr.target() );
 
   auto _ = all_t{};
 
@@ -96,18 +241,11 @@ chi_tr_t chi0_tr_from_grt_PH(g_tr_cvt g_tr) {
   int ntau = tmesh.size();
   double beta = tmesh.beta();
 
-  chi_tr_t chi0_tr{{{beta, Boson, ntau}, rmesh}, {nb, nb, nb, nb}};
+  chi_wr_t chi0_wr{{{beta, Boson, nw}, rmesh}, {nb, nb, nb, nb}};
 
   auto g_target = g_tr.target();
-  auto chi_target = chi0_tr.target();
+  auto chi_target = chi0_wr.target();
   
-  // -- This does not work on the boundaries!! The eval wraps to the other
-  // regime!
-  // -- gt(beta) == gt(beta + 0^+)
-  // chi0_tr(tau, r)(a, b, c, d) << g_tr(tau, r)(d, a) * g_tr(-tau, -r)(b, c);
-
-  //for (auto r : rmesh) {
-
   auto arr = mpi_view(rmesh);
 
 #pragma omp parallel for 
@@ -121,163 +259,31 @@ chi_tr_t chi0_tr_from_grt_PH(g_tr_cvt g_tr) {
 #pragma omp critical
     {
       g_pr_t = g_tr[_, r];
-      g_mr_t = g_tr(_, -r);
+      g_mr_t = g_bwd_tr(_, -r);
     }
 
     for (auto t : tmesh) chi0_t[t](a, b, c, d) << g_pr_t(t)(d, a) * g_mr_t(beta - t)(b, c);
-
-#pragma omp critical
-    chi0_tr[_, r] = chi0_t;
-  }
-
-  chi0_tr = mpi::all_reduce(chi0_tr);
-
-  return chi0_tr;
-}
-// ----------------------------------------------------
-// chi0 bubble in imaginary time for multiple Green's functions
-
-chi_tr_t chi0_tr_from_grt_ab_PH(g_tr_cvt ga_tr,g_tr_cvt gb_tr) {
-
-  auto _ = all_t{};
-
-  auto tmesh = std::get<0>(ga_tr.mesh());
-  auto rmesh = std::get<1>(ga_tr.mesh());
-
-  int nb = ga_tr.target().shape()[0];
-  int ntau = tmesh.size();
-  double beta = tmesh.beta();
-
-  chi_tr_t chi0_tr{{{beta, Boson, ntau}, rmesh}, {nb, nb, nb, nb}};
-
-  auto g_target = ga_tr.target();
-  auto chi_target = chi0_tr.target();
-  
-  // -- This does not work on the boundaries!! The eval wraps to the other
-  // regime!
-  // -- gt(beta) == gt(beta + 0^+)
-  // chi0_tr(tau, r)(a, b, c, d) << g_tr(tau, r)(d, a) * g_tr(-tau, -r)(b, c);
-
-  //for (auto r : rmesh) {
-
-  auto arr = mpi_view(rmesh);
-
-#pragma omp parallel for 
-  for (unsigned int idx = 0; idx < arr.size(); idx++) {
-    auto &r = arr[idx];
-
-    auto chi0_t = make_gf<imtime>({beta, Boson, ntau}, chi_target);
-    auto g_pr_t = make_gf<imtime>(tmesh, g_target);
-    auto g_mr_t = make_gf<imtime>(tmesh, g_target);
 
 #pragma omp critical
     {
-      g_pr_t = ga_tr[_, r];
-      g_mr_t = gb_tr(_, -r);
+    auto chi0_w = make_gf_from_fourier(chi0_t, nw);
+    chi0_wr[_, r] = chi0_w;
     }
-
-    for (auto t : tmesh) chi0_t[t](a, b, c, d) << g_pr_t(t)(d, a) * g_mr_t(beta - t)(b, c);
-
-#pragma omp critical
-    chi0_tr[_, r] = chi0_t;
   }
 
-  chi0_tr = mpi::all_reduce(chi0_tr);
-
-  return chi0_tr;
+  chi0_wr = mpi::all_reduce(chi0_wr);
+  return chi0_wr;
 }
-// -- memory optimized version for smaller nw 
+
 chi_wr_t chi0_wr_from_grt_PH(g_tr_cvt g_tr, int nw=1) {
-
-  auto _ = all_t{};
-
-  auto tmesh = std::get<0>(g_tr.mesh());
-  auto rmesh = std::get<1>(g_tr.mesh());
-
-  int nb = g_tr.target().shape()[0];
-  int ntau = tmesh.size();
-  double beta = tmesh.beta();
-
-  chi_wr_t chi0_wr{{{beta, Boson, nw}, rmesh}, {nb, nb, nb, nb}};
-
-  auto g_target = g_tr.target();
-  auto chi_target = chi0_wr.target();
-  
-  auto arr = mpi_view(rmesh);
-
-#pragma omp parallel for 
-  for (unsigned int idx = 0; idx < arr.size(); idx++) {
-    auto &r = arr[idx];
-
-    auto chi0_t = make_gf<imtime>({beta, Boson, ntau}, chi_target);
-    auto g_pr_t = make_gf<imtime>(tmesh, g_target);
-    auto g_mr_t = make_gf<imtime>(tmesh, g_target);
-
-#pragma omp critical
-    {
-      g_pr_t = g_tr[_, r];
-      g_mr_t = g_tr(_, -r);
-    }
-
-    for (auto t : tmesh) chi0_t[t](a, b, c, d) << g_pr_t(t)(d, a) * g_mr_t(beta - t)(b, c);
-
-#pragma omp critical
-    {
-    auto chi0_w = make_gf_from_fourier(chi0_t, nw);
-    chi0_wr[_, r] = chi0_w;
-    }
-  }
-
-  chi0_wr = mpi::all_reduce(chi0_wr);
-  return chi0_wr;
+  return chi0_wr_from_grt_PH(g_tr, g_tr, nw);
 }  
-// -- memory optimized version for smaller nw 
-chi_wr_t chi0_wr_from_grt_ab_PH(g_tr_cvt ga_tr, g_tr_cvt gb_tr,int nw=1) {
 
-  auto _ = all_t{};
-
-  auto tmesh = std::get<0>(ga_tr.mesh());
-  auto rmesh = std::get<1>(ga_tr.mesh());
-
-  int nb = ga_tr.target().shape()[0];
-  int ntau = tmesh.size();
-  double beta = tmesh.beta();
-
-  chi_wr_t chi0_wr{{{beta, Boson, nw}, rmesh}, {nb, nb, nb, nb}};
-
-  auto g_target = ga_tr.target();
-  auto chi_target = chi0_wr.target();
-  
-  auto arr = mpi_view(rmesh);
-
-#pragma omp parallel for 
-  for (unsigned int idx = 0; idx < arr.size(); idx++) {
-    auto &r = arr[idx];
-
-    auto chi0_t = make_gf<imtime>({beta, Boson, ntau}, chi_target);
-    auto g_pr_t = make_gf<imtime>(tmesh, g_target);
-    auto g_mr_t = make_gf<imtime>(tmesh, g_target);
-
-#pragma omp critical
-    {
-      g_pr_t = ga_tr[_, r];
-      g_mr_t = gb_tr(_, -r);
-    }
-
-    for (auto t : tmesh) chi0_t[t](a, b, c, d) << g_pr_t(t)(d, a) * g_mr_t(beta - t)(b, c);
-
-#pragma omp critical
-    {
-    auto chi0_w = make_gf_from_fourier(chi0_t, nw);
-    chi0_wr[_, r] = chi0_w;
-    }
-  }
-
-  chi0_wr = mpi::all_reduce(chi0_wr);
-  return chi0_wr;
-}  
 // -- optimized version for w=0
-chi_wr_t chi0_w0r_from_grt_PH(g_tr_cvt g_tr) {
+chi_wr_t chi0_w0r_from_grt_PH(g_tr_cvt g_tr, g_tr_cvt g_bwd_tr) {
+
+  assert( g_tr.mesh() == g_bwd_tr.mesh() );
+  assert( g_tr.target() == g_bwd_tr.target() );
 
   auto _ = all_t{};
 
@@ -307,7 +313,7 @@ chi_wr_t chi0_w0r_from_grt_PH(g_tr_cvt g_tr) {
 #pragma omp critical
     {
       g_pr_t = g_tr[_, r];
-      g_mr_t = g_tr(_, -r);
+      g_mr_t = g_bwd_tr(_, -r);
     }
 
     for (auto t : tmesh) chi0_t[t](a, b, c, d) << g_pr_t(t)(d, a) * g_mr_t(beta - t)(b, c);
@@ -321,52 +327,12 @@ chi_wr_t chi0_w0r_from_grt_PH(g_tr_cvt g_tr) {
   chi0_wr = mpi::all_reduce(chi0_wr);
   return chi0_wr;
 }  
-chi_wr_t chi0_w0r_from_grt_ab_PH(g_tr_cvt ga_tr,g_tr_cvt gb_tr) {
 
-  auto _ = all_t{};
-
-  auto tmesh = std::get<0>(ga_tr.mesh());
-  auto rmesh = std::get<1>(ga_tr.mesh());
-
-  int nw = 1;
-  int nb = ga_tr.target().shape()[0];
-  int ntau = tmesh.size();
-  double beta = tmesh.beta();
-
-  chi_wr_t chi0_wr{{{beta, Boson, nw}, rmesh}, {nb, nb, nb, nb}};
-
-  auto g_target = ga_tr.target();
-  auto chi_target = chi0_wr.target();
+chi_wr_t chi0_w0r_from_grt_PH(g_tr_cvt g_tr) {
+  return chi0_w0r_from_grt_PH(g_tr, g_tr);
+}
   
-  auto arr = mpi_view(rmesh);
-
-#pragma omp parallel for 
-  for (unsigned int idx = 0; idx < arr.size(); idx++) {
-    auto &r = arr[idx];
-
-    auto chi0_t = make_gf<imtime>({beta, Boson, ntau}, chi_target);
-    auto g_pr_t = make_gf<imtime>(tmesh, g_target);
-    auto g_mr_t = make_gf<imtime>(tmesh, g_target);
-
-#pragma omp critical
-    {
-      g_pr_t = ga_tr[_, r];
-      g_mr_t = gb_tr(_, -r);
-    }
-
-    for (auto t : tmesh) chi0_t[t](a, b, c, d) << g_pr_t(t)(d, a) * g_mr_t(beta - t)(b, c);
-
-    auto int_chi0 = chi_trapz_tau(chi0_t);
-    
-#pragma omp critical
-    chi0_wr[0, r] = int_chi0;
-  }
-
-  chi0_wr = mpi::all_reduce(chi0_wr);
-  return chi0_wr;
-}  
-
-chi_t_t::target_t::value_t chi_trapz_tau(chi_t_cvt chi_t) {
+target_value_t<chi_t_t>::regular_type chi_trapz_tau(chi_t_cvt chi_t) {
 
   auto tmesh = chi_t.mesh();
   int ntau = tmesh.size();
@@ -437,12 +403,12 @@ chi_wr_t chi_wr_from_chi_wk(chi_wk_cvt chi_wk) {
 
 // DLR
   
-chi_Dwr_t chi_wr_from_chi_tr(chi_Dtr_cvt chi_tr, int nw) {
+chi_Dwr_t chi_wr_from_chi_tr(chi_Dtr_cvt chi_tr, int /* nw */) {
   auto chi_wr = fourier_Dtr_to_Dwr_general_target(chi_tr);
   return chi_wr;
 }
 
-chi_Dtr_t chi_tr_from_chi_wr(chi_Dwr_cvt chi_wr, int ntau) {
+chi_Dtr_t chi_tr_from_chi_wr(chi_Dwr_cvt chi_wr, int /* ntau */) {
   auto chi_tr = fourier_Dwr_to_Dtr_general_target(chi_wr);
   return chi_tr;
 }  

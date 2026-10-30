@@ -14,8 +14,10 @@ Tutorials
    user_guide/Lattice BSE on Hubbard atom.ipynb
    user_guide/dmft_susceptibility/dmft_susceptibility
    user_guide/dmft_susceptibility_dbse/dmft_susceptibility_dbse
+   user_guide/dbse_hubbard_zeeman/dbse_hubbard_zeeman
    user_guide/Linearized Eliashberg equation on the attractive Hubbard model.ipynb
    user_guide/Solving the linearized Eliashberg equation in the random phase approximation limit
+   user_guide/TPSC_Hubbard_triangular_lattice.ipynb
 
 Python reference manual
 -----------------------
@@ -28,10 +30,7 @@ Python reference manual
 C++ reference manual
 --------------------
 
-.. toctree::
-   :maxdepth: 1
-
-   reference/cpp_reference
+The C++ reference manual can be found `here <./doxygen/index.html>`_.
 
 Theory and notation
 -------------------

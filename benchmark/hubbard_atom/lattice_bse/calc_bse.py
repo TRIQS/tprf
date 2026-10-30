@@ -4,11 +4,11 @@ import numpy as np
 
 # ----------------------------------------------------------------------
 
-from triqs.gf import Gf
-from triqs.gf import inverse
-from triqs.gf import iOmega_n
-from triqs.gf import MeshImFreq
-from triqs.gf import MeshBrZone
+from triqs.gfs import Gf
+from triqs.gfs import inverse
+from triqs.gfs import iOmega_n
+from triqs.mesh import MeshImFreq
+from triqs.mesh import MeshBrZone
 
 from triqs.lattice import BrillouinZone, BravaisLattice
 
@@ -55,7 +55,7 @@ def solve_lattice_bse(parm, momsus=False):
     # ------------------------------------------------------------------
     # -- Lattice single-particle Green's function
 
-    mesh = MeshImFreq(beta=parm.beta, S='Fermion', n_max=parm.nwf_gf)
+    mesh = MeshImFreq(beta=parm.beta, statistic='Fermion', n_iw=parm.nwf_gf)
 
     parm.Sigma_iw = parm.G_iw.copy()
     G0_iw = parm.G_iw.copy()

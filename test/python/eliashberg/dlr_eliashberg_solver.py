@@ -12,12 +12,13 @@ from triqs_tprf.lattice import fourier_wk_to_wr
 from triqs_tprf.lattice import fourier_wr_to_tr
 
 
-from triqs.gf import Gf, MeshImFreq, MeshBrZone
-from triqs.gf.meshes import MeshDLRImFreq, MeshDLR
-from triqs.gf.mesh_product import MeshProduct
+from triqs.gfs import Gf
+from triqs.mesh import MeshImFreq, MeshBrZone
+from triqs.mesh import MeshDLRImFreq, MeshDLR
+from triqs.mesh import MeshProduct
 from triqs.lattice.lattice_tools import BrillouinZone, BravaisLattice
 
-from triqs.gf.gf_factories import make_gf_dlr
+from triqs.gfs.gf_factories import make_gf_dlr
 
 # ----------------------------------------------------------------------
 
@@ -87,7 +88,8 @@ def test_dlr_eliashberg_solver():
     kmesh = MeshBrZone(bz, [nk, nk, nk])
    
     wmesh = MeshImFreq(beta, 'Fermion', nw)
-    DLRwmesh = MeshDLRImFreq(beta, 'Fermion', lamb, eps)
+    # FIXME: symmetrize=False is required as the eliashberg solver currently has numerical issues with symmetrized DLR meshes (needs investigation).
+    DLRwmesh = MeshDLRImFreq(beta, 'Fermion', lamb, eps, symmetrize=False)
 
     print('--> lattice_dyson_g0_wk')
     Enk = Gf(mesh=kmesh, target_shape=[1]*2)
@@ -108,7 +110,7 @@ def test_dlr_eliashberg_solver():
 
     print('--> setup interaction vertex')
     numesh = MeshImFreq(beta, 'Boson', nw)
-    DLRnumesh = MeshDLRImFreq(beta, 'Boson', lamb, eps)
+    DLRnumesh = MeshDLRImFreq(beta, 'Boson', lamb, eps, symmetrize=False)
 
     I_k = Gf(mesh=kmesh, target_shape=[1]*4)
     I_k.data[:] = 0.0

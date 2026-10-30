@@ -20,7 +20,6 @@
  ******************************************************************************/
 
 #include <nda/linalg.hpp>
-using nda::inverse;
 
 #include "gf.hpp"
 
@@ -50,7 +49,7 @@ g_t lattice_dyson_g0_Xk(double mu, e_k_cvt e_k, mesh_t mesh) {
 #pragma omp parallel for
   for (unsigned int idx = 0; idx < arr.size(); idx++) {
     auto &[w, k] = arr[idx];
-    g0_wk[w, k] = inverse((w + mu)*I - e_k[k]);      
+    g0_wk[w, k] = nda::linalg::inv((w + mu)*I - e_k[k]);      
   }
 
   g0_wk = mpi::all_reduce(g0_wk);
@@ -79,7 +78,7 @@ g_fk_t lattice_dyson_g0_fk(double mu, e_k_cvt e_k, mesh::refreq mesh, double del
 #pragma omp parallel for
   for (int idx = 0; idx < arr.size(); idx++) {
     auto &[f, k] = arr[idx];
-    g0_fk[f, k]  = inverse((f + idelta + mu) * I - e_k[k]);
+    g0_fk[f, k]  = nda::linalg::inv((f + idelta + mu) * I - e_k[k]);
   }
 
   g0_fk = mpi::all_reduce(g0_fk);
@@ -115,7 +114,7 @@ g_t lattice_dyson_g_Xk(double mu, e_k_cvt e_k, sigma_t sigma, double delta=0.){
     if constexpr (sigma_t::arity == 1) sigmaterm = sigma[w];
     else sigmaterm = sigma[w, k];
 
-    g_wk[w, k] = inverse((w + idelta + mu)*I - e_k[k] - sigmaterm);
+    g_wk[w, k] = nda::linalg::inv((w + idelta + mu)*I - e_k[k] - sigmaterm);
   }
 
   g_wk = mpi::all_reduce(g_wk);
@@ -182,7 +181,7 @@ g_t lattice_dyson_g_X(double mu, e_k_cvt e_k, sigma_t sigma, double delta=0.){
       if constexpr (sigma_t::arity == 1) sigmaterm = sigma[w];
       else sigmaterm = sigma[w, k];
 
-      g_w[w] += inverse((w + idelta + mu)*I - e_k[k] - sigmaterm);
+      g_w[w] += nda::linalg::inv((w + idelta + mu)*I - e_k[k] - sigmaterm);
     }
   }
   
@@ -246,7 +245,32 @@ g_Tk_t fourier_Tr_to_Tk(g_Tr_cvt g_Tr) {
   return g_Tk;
 }
 
-chi_Tk_t fourier_Tr_to_Tk(chi_Tr_cvt chi_Tr) {
+chi_wk_t fourier_wr_to_wk(chi_wr_cvt chi_wr) {
+  auto chi_wk = fourier_wr_to_wk_general_target(chi_wr);
+  return chi_wk;
+}
+
+chi_wr_t fourier_wk_to_wr(chi_wk_cvt chi_wk) {
+  auto chi_wr = fourier_wk_to_wr_general_target(chi_wk);
+  return chi_wr;
+}
+
+chi_Dwk_t fourier_wr_to_wk(chi_Dwr_cvt chi_Dwr) {
+  auto chi_Dwk = fourier_wr_to_wk_general_target(chi_Dwr);
+  return chi_Dwk;
+}
+
+chi_Dwr_t fourier_wk_to_wr(chi_Dwk_cvt chi_Dwk) {
+  auto chi_Dwr = fourier_wk_to_wr_general_target(chi_Dwk);
+  return chi_Dwr;
+}
+  
+chi_Tr_t fourier_Tr_to_Tk(chi_Tk_cvt chi_Tk) {
+  auto chi_Tr = fourier_wk_to_wr_general_target(chi_Tk);
+  return chi_Tr;
+}
+
+ chi_Tk_t fourier_Tr_to_Tk(chi_Tr_cvt chi_Tr) {
   auto chi_Tk = fourier_wr_to_wk_general_target(chi_Tr);
   return chi_Tk;
 }
@@ -264,15 +288,34 @@ g_tr_t fourier_wr_to_tr(g_wr_cvt g_wr, int nt) {
   return g_tr;
 }
 
-g_Dwr_t fourier_tr_to_wr(g_Dtr_cvt g_tr, int nw) {
+g_Dwr_t fourier_tr_to_wr(g_Dtr_cvt g_tr, int /* nw */) {
   auto g_wr = fourier_Dtr_to_Dwr_general_target(g_tr);
   return g_wr;
 }
 
-g_Dtr_t fourier_wr_to_tr(g_Dwr_cvt g_wr, int nt) {
+g_Dtr_t fourier_wr_to_tr(g_Dwr_cvt g_wr, int /* nt */) {
   auto g_tr = fourier_Dwr_to_Dtr_general_target(g_wr);
   return g_tr;
 }
-  
+
+chi_wr_t fourier_tr_to_wr(chi_tr_cvt chi_tr, int nw) {
+  auto chi_wr = fourier_tr_to_wr_general_target(chi_tr, nw);
+  return chi_wr;
+}
+
+chi_tr_t fourier_wr_to_tr(chi_wr_cvt chi_wr, int nt) {
+  auto chi_tr = fourier_wr_to_tr_general_target(chi_wr, nt);
+  return chi_tr;
+}
+
+chi_Dwr_t fourier_tr_to_wr(chi_Dtr_cvt chi_Dtr, int /* nw */) {
+  auto chi_Dwr = fourier_Dtr_to_Dwr_general_target(chi_Dtr);
+  return chi_Dwr;
+}
+
+chi_Dtr_t fourier_wr_to_tr(chi_Dwr_cvt chi_Dwr, int /* nt */) {
+  auto chi_Dtr = fourier_Dwr_to_Dtr_general_target(chi_Dwr);
+  return chi_Dtr;
+}  
   
 } // namespace triqs_tprf

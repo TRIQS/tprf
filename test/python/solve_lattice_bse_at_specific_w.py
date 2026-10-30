@@ -1,6 +1,6 @@
 # ----------------------------------------------------------------------
 
-""" Test if calculating the lattice susceptibility via the Bethe-
+r""" Test if calculating the lattice susceptibility via the Bethe-
     Salpeter equation for a specific \omega gives the same result as the
     function used for a whole bosonic Matsubara mesh. 
 
@@ -17,7 +17,8 @@ import numpy as np
 
 # ----------------------------------------------------------------------
 
-from triqs.gf import Gf, MeshImFreq, Idx, MeshProduct, MeshBrZone
+from triqs.gfs import Gf, Idx
+from triqs.mesh import MeshImFreq, MeshProduct, MeshBrZone
 from triqs_tprf.utilities import create_g0_wk_for_test_model
 from triqs_tprf.ParameterCollection import ParameterCollection
 from triqs_tprf.bse import solve_lattice_bse, solve_lattice_bse_at_specific_w
@@ -26,8 +27,8 @@ from triqs_tprf.bse import solve_lattice_bse, solve_lattice_bse_at_specific_w
 
 
 def create_random_gamma_wnn(p):
-    wmesh_gamma = MeshImFreq(beta=p.beta, S="Boson", n_max=p.nw_gamma)
-    nmesh_gamma = MeshImFreq(beta=p.beta, S="Fermion", n_max=p.nwf)
+    wmesh_gamma = MeshImFreq(beta=p.beta, statistic="Boson", n_iw=p.nw_gamma)
+    nmesh_gamma = MeshImFreq(beta=p.beta, statistic="Fermion", n_iw=p.nwf)
 
     gamma_wnn = Gf(
         mesh=MeshProduct(wmesh_gamma, nmesh_gamma, nmesh_gamma),

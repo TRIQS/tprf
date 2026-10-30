@@ -61,13 +61,14 @@ def dft_band_structure(mu=11.6591, filename='./calc_dft/band_structure/sro_bands
 if __name__ == '__main__':
 
     t_r = tight_binding_model()
+    print(t_r.orbital_names)
 
     G, M, X = [0., 0., 0.], [0., 0., 0.5], [-0.25, 0.25, 0.25]
     labels = [r'$\Gamma$', r'$X$', r'$M$', r'$\Gamma$', ]
     paths = [(G, X), (X, M), (M, G),]
 
-    from triqs_tprf.lattice_utils import k_space_path
-    k_vecs, k_plot, K_plot = k_space_path(paths, bz=t_r.bz, num=128)
+    from triqs.lattice.utils import k_space_path
+    k_vecs, k_plot, K_plot = k_space_path(paths, bz=t_r.bz, num=128, relative_coordinates=True)
 
     from numpy.linalg import eigvalsh as eigv
     e_k_interp = [ eigv(t_r.tb.fourier(k)) for k in k_vecs ]
@@ -92,4 +93,5 @@ if __name__ == '__main__':
     plt.legend(loc='best')
     plt.grid(True); plt.tight_layout();
     plt.savefig('figure_sro_band_structure.svg')
+    plt.show()
 

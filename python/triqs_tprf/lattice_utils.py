@@ -32,14 +32,14 @@ import numpy as np
 
 import triqs.utility.mpi as mpi
 
-from triqs.gf import Gf
-from triqs.gf import Idx
-from triqs.gf import MeshImFreq
-from triqs.gf import MeshDLRImFreq
-from triqs.gf import MeshProduct
-from triqs.gf import MeshBrZone
+from triqs.gfs import Gf
+from triqs.gfs import Idx
+from triqs.mesh import MeshImFreq
+from triqs.mesh import MeshDLRImFreq
+from triqs.mesh import MeshProduct
+from triqs.mesh import MeshBrZone
 
-from triqs.gf import make_gf_dlr
+from triqs.gfs import make_gf_dlr
 
 from triqs.lattice import BrillouinZone
 
@@ -123,7 +123,7 @@ def strip_sigma(nw, beta, sigma_in, debug=False):
 
     np.testing.assert_almost_equal(beta, sigma_in.mesh.beta)
 
-    wmesh = MeshImFreq(beta, 'Fermion', n_max=nw)
+    wmesh = MeshImFreq(beta, 'Fermion', n_iw=nw)
     sigma = Gf(mesh=wmesh, target_shape=sigma_in.target_shape)
 
     for w in wmesh:
@@ -167,7 +167,7 @@ def bubble_setup(beta, mu, tb_lattice, nk, nw, sigma_w=None):
 
     if sigma is None:
         print('--> g0k')
-        wmesh = MeshImFreq(beta=beta, S='Fermion', n_max=nw)
+        wmesh = MeshImFreq(beta=beta, statistic='Fermion', n_iw=nw)
         g_wk = lattice_dyson_g0_wk(mu=mu, e_k=e_k, mesh=wmesh)
     else:
         print('--> gk')
@@ -199,11 +199,6 @@ def imtime_bubble_chi0_wk(g_wk, nw=1, save_memory=False, verbose=True):
     nk = len(kmesh)
 
     ntau = 2 * nw_g
-
-    is_dlr_mesh = type(wmesh) == MeshDLRImFreq
-    if is_dlr_mesh:
-        iw_values = np.fromiter(wmesh.values(), dtype=complex)
-        is_symmetrized = np.allclose(iw_values, -iw_values[::-1])
 
     # -- Memory Approximation
 
@@ -257,10 +252,7 @@ def imtime_bubble_chi0_wk(g_wk, nw=1, save_memory=False, verbose=True):
     else:
         if not save_memory:
             if verbose: mpi.report('--> chi0_tr_from_grt_PH (bubble in tau & r)')
-            if is_dlr_mesh:
-                chi0_tr = chi0_tr_from_grt_PH(g_tr, is_symmetrized)
-            else:
-                chi0_tr = chi0_tr_from_grt_PH(g_tr)
+            chi0_tr = chi0_tr_from_grt_PH(g_tr)
             del g_tr
             
             if verbose: mpi.report('--> chi_wr_from_chi_tr')
@@ -279,9 +271,9 @@ def imtime_bubble_chi0_wk(g_wk, nw=1, save_memory=False, verbose=True):
 def imtime_bubble_chi0_ab_wk(ga_wk,gb_wk, nw=1, save_memory=False, verbose=True):
     ncores = multiprocessing.cpu_count()
 
-    wmesh, kmesh =  g_wk.mesh.components
+    wmesh, kmesh =  ga_wk.mesh.components
 
-    norb = g_wk.target_shape[0]
+    norb = ga_wk.target_shape[0]
     beta = wmesh.beta
     nw_g = len(wmesh)
     nk = len(kmesh)
@@ -345,13 +337,13 @@ def imtime_bubble_chi0_ab_wk(ga_wk,gb_wk, nw=1, save_memory=False, verbose=True)
     
     if nw == 1:
         if verbose: mpi.report('--> chi0_w0r_from_grt_PH (bubble in tau & r)')
-        chi0_wr = chi0_w0r_from_grt_ab_PH(ga_tr, gb_tr)
+        chi0_wr = chi0_w0r_from_grt_PH(ga_tr, gb_tr)
         del ga_tr
         del gb_tr
     else:
         if not save_memory:
             if verbose: mpi.report('--> chi0_tr_from_grt_PH (bubble in tau & r)')
-            chi0_tr = chi0_tr_from_grt_ab_PH(ga_tr, gb_tr)
+            chi0_tr = chi0_tr_from_grt_PH(ga_tr, gb_tr)
             del ga_tr
             del gb_tr
             
@@ -359,9 +351,9 @@ def imtime_bubble_chi0_ab_wk(ga_wk,gb_wk, nw=1, save_memory=False, verbose=True)
             chi0_wr = chi_wr_from_chi_tr(chi0_tr, nw=nw)
             del chi0_tr
         elif save_memory:
-            chi0_wr = chi0_wr_from_grt_PH(g_tr, nw=nw)
+            chi0_wr = chi0_wr_from_grt_PH(ga_tr, gb_tr, nw=nw)
 
-        
+
     if verbose: mpi.report('--> chi_wk_from_chi_wr (r->k)')
     chi0_wk = chi_wk_from_chi_wr(chi0_wr)
     del chi0_wr
@@ -369,7 +361,7 @@ def imtime_bubble_chi0_ab_wk(ga_wk,gb_wk, nw=1, save_memory=False, verbose=True)
     return chi0_wk
 # ----------------------------------------------------------------------
 def chi_contraction(chi, op1, op2):
-    """Contract a susceptibility with two operators
+    r"""Contract a susceptibility with two operators
 
     Parameters
     ----------
@@ -629,12 +621,12 @@ def gf_matrix_to_tensor(g_mat, target_shape):
 def pade_analytical_continuation_wk(
     g_wk, fmesh, n_points=32, freq_offset=0.05):
 
-    """ Perform Pade analytical continuation of a lattice Green's function
+    r""" Perform Pade analytical continuation of a lattice Green's function
 
     Parameters
     ----------
 
-    g_wk : triqs.gf.Gf with mesh (MeshImFreq or MeshDLRImFreq, MeshBrZone)
+    g_wk : triqs.gfs.Gf with mesh (MeshImFreq or MeshDLRImFreq, MeshBrZone)
         Lattice Green's function in Matsubara frequency and momentum space :math:`G(i\omega_n, \mathbf{k})`.
     fmesh : MeshReFreq
         Real frequency mesh to perform the analytical continuation to.
@@ -646,7 +638,7 @@ def pade_analytical_continuation_wk(
     Returns
     -------
 
-    g_fk : triqs.gf.Gf with mesh (MeshReFreq, MeshBrZone)
+    g_fk : triqs.gfs.Gf with mesh (MeshReFreq, MeshBrZone)
         Analytically continued real-frequency lattice Green's function
     
     """

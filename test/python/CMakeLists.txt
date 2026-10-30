@@ -1,3 +1,6 @@
+
+add_subdirectory(tpsc)
+
 # Copy h5 files to binary dir
 file(GLOB_RECURSE all_h5_tgz_files RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} *.ref.h5 *.tar.gz)
 foreach(file ${all_h5_tgz_files})
@@ -9,6 +12,7 @@ set(all_tests
   chi4_iw_from_tau
   g_wk_to_from_g_wr_py
   lattice_utility
+  linalg_utils
   gf
   gw
   gw_dlr
@@ -56,11 +60,20 @@ set(all_tests
   eliashberg/symmetrize_delta
   eliashberg/compare_dlr_and_direct
   eliashberg/dlr_eliashberg_solver
+  tpsc/test_tpsc_sum_rules
+  tpsc/test_tpsc_hubbard_square_lattice
+  tpsc/test_tpsc_hubbard_triangular_lattice
+  tpsc/test_tpsc_improved_bubble
+  tpsc/test_tpsc_plus_Sigma
+  tpsc/test_tpsc_solver_h5
+  tpsc/test_triqs_TBLattice
 )
 
 foreach(test ${all_tests})
   get_filename_component(test_name ${test} NAME_WE)
   get_filename_component(test_dir ${test} DIRECTORY)
   add_test(NAME Py_${test} COMMAND ${TRIQS_PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/${test_dir}/${test_name}.py WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test_dir})
-  set_property(TEST Py_${test} APPEND PROPERTY ENVIRONMENT PYTHONPATH=${PROJECT_BINARY_DIR}/python:$ENV{PYTHONPATH} ${SANITIZER_RT_PRELOAD})
+  set_property(TEST Py_${test} APPEND PROPERTY ENVIRONMENT_MODIFICATION
+    "PYTHONPATH=path_list_prepend:${PROJECT_BINARY_DIR}/python")
+  set_property(TEST Py_${test} APPEND PROPERTY ENVIRONMENT ${SANITIZER_RT_PRELOAD})
 endforeach()

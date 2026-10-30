@@ -4,7 +4,8 @@
 import itertools
 import numpy as np
 
-from triqs.gf import Gf, MeshImFreq, MeshProduct, MeshBrZone
+from triqs.gfs import Gf
+from triqs.mesh import MeshImFreq, MeshProduct, MeshBrZone
 from triqs.lattice import BrillouinZone, BravaisLattice
 
 from triqs.applications.tprf.lattice import g0k_from_ek
@@ -35,8 +36,8 @@ for idx, k in enumerate(bzmesh):
     ek.data[idx] = -2*(np.cos(k[0]) + np.cos(k[1]))
 
 
-mesh = MeshImFreq(beta=beta, S='Fermion', n_max=nw_g)
-bmesh = MeshImFreq(beta=beta, S='Boson', n_max=nw)
+mesh = MeshImFreq(beta=beta, statistic='Fermion', n_iw=nw_g)
+bmesh = MeshImFreq(beta=beta, statistic='Boson', n_iw=nw)
 
 iw_list = np.array([ iw for iw in bmesh ])
 iw_zero_idx = np.where(iw_list == 0)[0][0]
@@ -90,8 +91,8 @@ plt.pcolor(qx.reshape((n_k, n_k)), qy.reshape((n_k, n_k)), data.reshape((n_k, n_
 
 plt.colorbar()
 plt.axis('equal')
-plt.xlabel('$q_x/\pi$')
-plt.ylabel('$q_y/\pi$')
+plt.xlabel(r'$q_x/\pi$')
+plt.ylabel(r'$q_y/\pi$')
 plt.tight_layout()
 plt.savefig('figure_chi0q_w0_square_latt.pdf')
 

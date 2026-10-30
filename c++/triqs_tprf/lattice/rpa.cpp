@@ -54,7 +54,7 @@ namespace triqs_tprf {
     auto chi  = make_matrix_view(group_indices_view(chi_arr, idx_group<0, 1>, idx_group<3, 2>));
     auto chi0 = make_matrix_view(group_indices_view(chi0_arr, idx_group<0, 1>, idx_group<3, 2>));
 
-    chi = inverse(I - chi0 * U) * chi0; // Inverted BSE specialized for rpa
+    chi = nda::linalg::inv(I - chi0 * U) * chi0; // Inverted BSE specialized for rpa
 
     chi_wk[w, k] = chi_arr;             // assign back using the array_view
     }
@@ -66,7 +66,11 @@ namespace triqs_tprf {
   chi_wk_t solve_rpa_PH(chi_wk_vt chi0_wk, array_contiguous_view<std::complex<double>, 4> U_arr) {
     return solve_rpa_PH<chi_wk_t, chi_wk_vt>(chi0_wk, U_arr);
   }
-      
+
+  chi_Dwk_t solve_rpa_PH(chi_Dwk_vt chi0_Dwk, array_contiguous_view<std::complex<double>, 4> U_arr) {
+    return solve_rpa_PH<chi_Dwk_t, chi_Dwk_vt>(chi0_Dwk, U_arr);
+  }
+  
   chi_fk_t solve_rpa_PH(chi_fk_vt chi0_fk, array_contiguous_view<std::complex<double>, 4> U_arr) {
     return solve_rpa_PH<chi_fk_t, chi_fk_vt>(chi0_fk, U_arr);
   }
