@@ -55,13 +55,17 @@ from triqs_tprf.OperatorUtils import quartic_tensor_from_operator
 # ----------------------------------------------------------------------
 def bubble_PI_wk(g_wk):
 
-    r""" Compute the particle-hole bubble from the single particle lattice Green's function
+    r""" Compute the polarization bubble from the single particle lattice Green's function
 
     .. math::
-        \Pi_{abcd}(i\omega_n, k) = - 
+        \Pi_{abcd}(i\omega_n, k) =
         \mathcal{F}_{\tau, \mathbf{r} \rightarrow i\omega_n, \mathbf{k}}
         \left\{ G_{d\bar{a}}(\tau, \mathbf{r}) G_{b\bar{c}}(-\tau, -\mathbf{r}) \right\}
-    
+
+    i.e. minus the bare particle-hole bubble :math:`\chi^{(0)}` of ``chi0_tr_from_grt_PH``,
+    the sign ``dynamical_screened_interaction_W`` expects in :math:`W = V [1 - \Pi V]^{-1}`
+    (as in ``GWSolver``), so that a repulsive interaction is screened.
+
     Parameters
     ----------
 
@@ -72,7 +76,7 @@ def bubble_PI_wk(g_wk):
     -------
 
     PI_wk : TRIQS Green's function (rank 4) on Matsubara and Brillouinzone meshes
-            Particle hole bubble.
+            Polarization bubble.
     """
 
     nw = len(g_wk.mesh.components[0]) // 2
@@ -86,6 +90,7 @@ def bubble_PI_wk(g_wk):
     del PI_tr
     PI_wk = chi_wk_from_chi_wr(PI_wr)
     del PI_wr
+    PI_wk.data[:] *= -1
 
     return PI_wk
 
