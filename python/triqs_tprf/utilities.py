@@ -189,8 +189,8 @@ def create_eliashberg_ingredients(p):
         p.norb, p.U, p.Up, p.J, p.Jp
     )
 
-    chi_d = solve_rpa_PH(chi0_wk, U_d)
-    chi_m = solve_rpa_PH(chi0_wk, -U_m)  # Minus for correct charge rpa equation
+    chi_d = solve_rpa_PH(chi0_wk, -U_d)  # Minus for correct charge rpa equation
+    chi_m = solve_rpa_PH(chi0_wk, U_m)
 
     phi_d_wk = construct_phi_wk(chi_d, U_d)
     phi_m_wk = construct_phi_wk(chi_m, U_m)
