@@ -65,7 +65,7 @@ def test_solve_eliashberg(g0_wk, gamma, expected_E, expected_eigen_mode):
 if __name__ == "__main__":
     p = ParameterCollection(
             filename = 'eliashberg_benchmark_two_band_new.tar.gz',
-            benchmark_filename = './eliashberg_benchmark_two_band.tar.gz',
+            benchmark_filename = 'eliashberg_benchmark_two_band.tar.gz',
             dim = 2,
             norb = 2,
             t1 = 1.0,
