@@ -207,4 +207,5 @@ namespace triqs_tprf {
 
   */
   chi_wk_t construct_phi_wk(chi_wk_vt chi, array_contiguous_view<std::complex<double>, 4> U);
+  chi_Dwk_t construct_phi_wk(chi_Dwk_vt chi, array_contiguous_view<std::complex<double>, 4> U);
 }
