@@ -31,7 +31,7 @@ def inputs():
     for i, w in enumerate(wmesh):
         for j, k in enumerate(kmesh):
             delta_wk.data[i, j] = M * (np.cos(k.value[0]) - np.cos(k.value[1]) + 0.5) * (
-                1 / (w.value - 0.7) + 1 / (w.value + 0.4) + 0.2)
+                1 / (w.value - 0.7) + 1 / (w.value + 0.4))
     chi0_wk = imtime_bubble_chi0_wk(g_wk, nw=-1, verbose=False)
     U = np.zeros((nc,) * 4, dtype=complex)
     for a in range(nc):
@@ -50,7 +50,7 @@ def phi_numpy(chi0_wk, U):
 
 def products(g_wk, delta_wk, chi0_wk, U):
     gamma = chi0_wk.copy()
-    gamma.data[:] = phi_numpy(chi0_wk, U)
+    gamma.data[:] = phi_numpy(chi0_wk, U) + 0.5 * U
     const = Gf(mesh=gamma.mesh.components[1], target_shape=gamma.target_shape)
     const.data[:] = 0.5 * U
     gamma_tr, const_r = preprocess_gamma_for_fft(gamma, const)
