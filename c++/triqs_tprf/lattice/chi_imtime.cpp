@@ -160,7 +160,9 @@ target_value_t<chi_t_t>::regular_type integrate_dlr_tau(chi_Dt_cvt chi_t) {
     auto w = chi_x.mesh().dlr_freq()[l];
     auto k0 = cppdlr::k_it(0, w);
     auto k1 = cppdlr::k_it(1, w);
-    I += chi_x.mesh().beta() * (k0 - k1) / w * chi_x[l];
+    // int_0^1 dt K(t, w) = (k0 - k1) / w = -tanh(w / 2) / w, which is K(t, 0) = -1/2 at w = 0
+    auto q = (w == 0.0) ? -0.5 : (k0 - k1) / w;
+    I += chi_x.mesh().beta() * q * chi_x[l];
   }
 
   return I;
