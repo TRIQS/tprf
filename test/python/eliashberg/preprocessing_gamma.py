@@ -1,4 +1,5 @@
 """ Author: Stefan Käser (2020) stefan.kaeser7@gmail.com """
+import sys
 import numpy as np
 
 from triqs.mesh import MeshProduct, MeshImFreq, MeshBrZone, MeshImTime, MeshCycLat
@@ -99,5 +100,6 @@ if __name__ == '__main__':
     test_dynamic_and_constant_to_tr_mesh_types(gamma)
     test_preprocess_gamma_for_fft_types(gamma)
 
-    #save_new_preprocess_gamma_for_fft_benchmark(p.filename, p)
+    if "--regenerate" in sys.argv:  # after a deliberate change of the physics
+        save_new_preprocess_gamma_for_fft_benchmark(p.benchmark_filename, p)
     test_preprocess_gamma_for_fft_benchmark(gamma, p)

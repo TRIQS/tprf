@@ -156,11 +156,11 @@ target_value_t<chi_t_t>::regular_type integrate_dlr_tau(chi_Dt_cvt chi_t) {
   auto chi_x = make_gf_dlr(chi_t);
 
   auto I = zeros<dcomplex>(chi_x.target_shape());
+  // int_0^1 K(tau, w) dtau = -tanh(w/2)/w = K(i nu_0, w) (cppdlr's K(tau, w) = -e^{-tau w}/(1 + e^{-w})); its bosonic
+  // kernel holds the w = 0 limit (a symmetrized DLR grid has w = 0 as a node)
   for(int l = 0; l < chi_x.mesh().size(); ++l) {
     auto w = chi_x.mesh().dlr_freq()[l];
-    auto k0 = cppdlr::k_it(0, w);
-    auto k1 = cppdlr::k_it(1, w);
-    I += chi_x.mesh().beta() * (k0 - k1) / w * chi_x[l];
+    I += chi_x.mesh().beta() * cppdlr::k_if(0, w, cppdlr::Boson) * chi_x[l];
   }
 
   return I;

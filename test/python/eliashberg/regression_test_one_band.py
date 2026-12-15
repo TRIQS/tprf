@@ -13,6 +13,7 @@ import itertools
 
 # ----------------------------------------------------------------------
 
+import sys
 import numpy as np
 
 # ----------------------------------------------------------------------
@@ -63,7 +64,7 @@ def test_solve_eliashberg(g0_wk, gamma, expected_E, expected_eigen_mode):
 
 if __name__ == "__main__":
     p = ParameterCollection(
-            benchmark_filename = "./eliashberg_benchmark_one_band.tar.gz",
+            benchmark_filename = "eliashberg_benchmark_one_band.tar.gz",
             filename = 'eliashberg_benchmark_one_band_new.tar.gz',
             dim = 2,
             norb = 1,
@@ -79,7 +80,8 @@ if __name__ == "__main__":
             version_info = version.info,
             )
 
-    #save_new_benchmarks(p.filename, p)
+    if "--regenerate" in sys.argv:  # after a deliberate change of the physics
+        save_new_benchmarks(p.benchmark_filename, p)
 
     p_benchmark = read_TarGZ_HDFArchive(p.benchmark_filename)['p']
     model_parameters_to_test = ['dim', 'norb', 't', 'mu', 'beta', 'U']

@@ -89,39 +89,43 @@ g_Dwk_t eliashberg_g_delta_g_product(g_Dwk_vt g_wk, g_Dwk_vt delta_wk) {
   auto F_wk = make_gf(delta_wk);
   F_wk *= 0.;
 
-  auto tmesh = dlr_imtime(wmesh);
-  tmesh.dlr_it().convolve_init(); // NB! Initialization not thread-safe, trigger it manually here.
-  
+  auto const &ifops = wmesh.dlr_if();
+  auto const &itops = wmesh.dlr_it();
+  itops.convolve_init(); // NB! Initialization not thread-safe, trigger it manually here.
+
+  int nb = delta_wk.target_shape()[0], r = wmesh.size();
+  double beta = wmesh.beta();
+
   auto mesh_mpi = mpi_view(kmesh);
 #pragma omp parallel for
   for (unsigned int idx = 0; idx < mesh_mpi.size(); idx++){
     auto & k = mesh_mpi[idx];
 
-    for (auto [d, c] : g_wk.target_indices()) {
-      for (auto [e, f] : delta_wk.target_indices()) {
+    // F_dc = sum_ef G_cf(k) G*_ed(-k) * delta_ef(k), every orbital term in one
+    // matrix-valued convolution: gg[(d, c), (e, f)] * dv[(e, f)]
+    nda::array<std::complex<double>, 3> gg(r, nb * nb, nb * nb), dv(r, nb * nb, 1);
+    int i = 0;
+    for (auto w : wmesh) {
+      auto g = g_wk[w, k];
+      auto gm = g_wk[w, -k];
+      auto dl = delta_wk[w, k];
+      for (int d = 0; d < nb; ++d)
+        for (int c = 0; c < nb; ++c)
+          for (int e = 0; e < nb; ++e)
+            for (int f = 0; f < nb; ++f) gg(i, d * nb + c, e * nb + f) = g(c, f) * nda::conj(gm(e, d));
+      for (int e = 0; e < nb; ++e)
+        for (int f = 0; f < nb; ++f) dv(i, e * nb + f, 0) = dl(e, f);
+      ++i;
+    }
 
-	auto gg_w = gf(wmesh);
-	auto d_w = gf(wmesh);
-	
-	for( auto w : wmesh ) {
-	  gg_w[w] = g_wk[w, k](c, f) * nda::conj(g_wk[w, -k](e, d));
-	  d_w[w] = delta_wk[w, k](e, f);
-	}
+    auto f_t = itops.convolve(beta, ifops.vals2coefs(beta, gg), ifops.vals2coefs(beta, dv));
+    auto f_w = ifops.coefs2vals(beta, itops.vals2coefs(f_t));
 
-	auto gg_c = make_gf_dlr(gg_w);
-	auto d_c = make_gf_dlr(d_w);
-
-	auto f_t = gf(tmesh);
-	f_t.data() = tmesh.dlr_it().convolve(
-	  tmesh.beta(), gg_c.data(), d_c.data());
-
-	auto f_c = make_gf_dlr(f_t);
-	auto f_w = make_gf_dlr_imfreq(f_c);
-	  
-	for( auto w : wmesh ) {
-	  F_wk[w, k](d, c) += f_w[w];
-	}
-      }
+    i = 0;
+    for (auto w : wmesh) {
+      for (int d = 0; d < nb; ++d)
+        for (int c = 0; c < nb; ++c) F_wk[w, k](d, c) = f_w(i, d * nb + c, 0);
+      ++i;
     }
   }
 
@@ -244,9 +248,12 @@ delta_t eliashberg_dynamic_gamma_f_product_template(chi_t Gamma_pp_dyn_tr, F_t F
 #pragma omp parallel for
   for (unsigned int idx = 0; idx < meshes_mpi.size(); idx++){
       auto &[t, r] = meshes_mpi[idx];
+      auto gam = Gamma_pp_dyn_tr[t, r];
+      auto F = F_tr[t, r];
+      auto delta = delta_tr_out[t, r];
 
       for (auto [c, a, d, b] : Gamma_pp_dyn_tr.target_indices())
-        delta_tr_out[t, r](a, b) += -0.5 * Gamma_pp_dyn_tr[t, r](c, a, d, b) * F_tr[t, r](d, c);
+        delta(a, b) += -0.5 * gam(c, a, d, b) * F(d, c);
   }
 
   delta_tr_out = mpi::all_reduce(delta_tr_out);
@@ -324,9 +331,10 @@ g_Dwk_t eliashberg_product_fft_constant(chi_r_vt Gamma_pp_const_r, g_Dwk_vt g_wk
 }
 
 
-chi_wk_t construct_phi_wk(chi_wk_vt chi, array_contiguous_view<std::complex<double>, 4> U) {
+template <typename chi_t, typename chi_vt>
+chi_t construct_phi_wk_template(chi_vt chi, array_contiguous_view<std::complex<double>, 4> U) {
 
-  using scalar_t = chi_wk_t::scalar_t;
+  using scalar_t = typename chi_t::scalar_t;
 
   size_t nb = chi.target_shape()[0];
 
@@ -357,6 +365,14 @@ chi_wk_t construct_phi_wk(chi_wk_vt chi, array_contiguous_view<std::complex<doub
   phi_wk = mpi::all_reduce(phi_wk);
 
   return phi_wk;
+}
+
+chi_wk_t construct_phi_wk(chi_wk_vt chi, array_contiguous_view<std::complex<double>, 4> U) {
+  return construct_phi_wk_template<chi_wk_t>(chi, U);
+}
+
+chi_Dwk_t construct_phi_wk(chi_Dwk_vt chi, array_contiguous_view<std::complex<double>, 4> U) {
+  return construct_phi_wk_template<chi_Dwk_t>(chi, U);
 }
 
 } // namespace triqs_tprf

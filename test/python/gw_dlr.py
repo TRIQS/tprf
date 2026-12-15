@@ -104,6 +104,10 @@ def test_gw_sigma_functions():
 
     compare_g_Dwk_and_g_wk(Wr_full_Dwk, Wr_full_wk, V_k, decimal=7)
 
+    # -- The repulsive V is screened, 0 < W(i0, k) < V (TRIQS/tprf#65)
+    W0_k = Wr_full_wk[Idx(0), :].data
+    assert np.all(W0_k.real > 0) and np.all(W0_k.real < V)
+
     print('--> gw_sigma (dynamic)')
     sigma_wk = gw_sigma(Wr_full_wk, g0_wk)
     sigma_Dwk = gw_sigma(Wr_full_Dwk, V_k, g0_Dwk)
@@ -114,7 +118,8 @@ def test_gw_sigma_functions():
     g_wk = lattice_dyson_g_wk(mu, e_k, sigma_wk)
     g_Dwk = lattice_dyson_g_wk(mu, e_k, sigma_Dwk)
 
-    compare_g_Dwk_and_g_wk(g_Dwk, g_wk)
+    # -- G = 1/(iw + mu - e_k - Sigma) inherits the 1e-6 error of Sigma
+    compare_g_Dwk_and_g_wk(g_Dwk, g_wk, decimal=6)
 
 
 if __name__ == "__main__":
