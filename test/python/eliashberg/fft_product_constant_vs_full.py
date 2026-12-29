@@ -19,12 +19,37 @@ import numpy as np
 
 from triqs.gfs import Gf
 from triqs.mesh import MeshImFreq, MeshProduct
-from triqs_tprf.lattice import eliashberg_product_fft, eliashberg_product_fft_constant
+from triqs_tprf.lattice import dynamic_and_constant_to_tr, eliashberg_product_fft, eliashberg_product_fft_constant
 from triqs_tprf.eliashberg import semi_random_initial_delta, preprocess_gamma_for_fft
-from triqs_tprf.utilities import create_eliashberg_ingredients
+from triqs_tprf.utilities import create_eliashberg_ingredients, create_g0_wk_for_test_model
 from triqs_tprf.ParameterCollection import ParameterCollection
 
 # ----------------------------------------------------------------------
+
+def test_finite_window_product():
+    # This even trial gap grows across the sampled window. Extrapolating
+    # G Delta G from its last few points used to reverse the contact sign.
+    beta, n, energy = 116., 64, 7.
+    p = ParameterCollection(dim=1, norb=1, t=0., mu=0., beta=beta, nk=1, nw=n)
+    g = create_g0_wk_for_test_model(p)
+    kmesh = g.mesh.components[1]
+    w = (2 * np.arange(-n, n) + 1) * np.pi / beta
+    gap = g.copy()
+    gap.data[:, 0, 0, 0] = (w**2 / (w**2 + energy**2))**2
+    f = w**2 / (w**2 + energy**2)**2
+
+    # Gamma = 2 + 2 delta_{nu,0}: the dynamic piece acts pointwise in frequency.
+    dynamic = Gf(mesh=MeshProduct(MeshImFreq(beta, "Boson", n), kmesh), target_shape=[1]*4)
+    dynamic.data[:] = 0.
+    dynamic.data[n-1] = 2.
+    constant = Gf(mesh=kmesh, target_shape=[1]*4)
+    constant.data[:] = 2.
+    dyn_tr, const_r = dynamic_and_constant_to_tr(dynamic, constant)
+    contact = eliashberg_product_fft_constant(const_r, g, gap)
+    full = eliashberg_product_fft(dyn_tr, const_r, g, gap)
+    np.testing.assert_allclose(contact.data, -f.sum()/beta, atol=1e-8, rtol=0)
+    np.testing.assert_allclose(full.data[:, 0, 0, 0], -(f.sum() + f)/beta, atol=1e-8, rtol=0)
+
 
 def test_eliashberg_product_fft_constant(g0_wk, gamma):
     gamma.data[:] = np.random.rand(*gamma.data.shape[1:])
@@ -42,6 +67,7 @@ def test_eliashberg_product_fft_constant(g0_wk, gamma):
           '\nThe function split_into_dynamic_wk_and_constant_k therefore also worked correcty.')
 
 if __name__ == '__main__':
+    test_finite_window_product()
 
     p = ParameterCollection(
                             dim = 2,

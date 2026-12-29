@@ -95,8 +95,8 @@ auto fourier_Dtr_to_Dwr_general_target(Gf_type g_tr) {
   return g_wr;
 }
   
-template <typename Gf_type>
-auto fourier_wr_to_tr_general_target(Gf_type g_wr, int n_tau = -1) {
+template <typename Gf_type, typename... Moments>
+auto fourier_wr_to_tr_general_target(Gf_type g_wr, int n_tau = -1, Moments const &...moments) {
 
   auto _ = all_t{};
   // Get rid of structured binding declarations in this file due to issue #11
@@ -121,7 +121,7 @@ auto fourier_wr_to_tr_general_target(Gf_type g_wr, int n_tau = -1) {
   
     g_w = g_wr[_, r];
 
-    _fourier_with_plan<0>(gf_const_view(g_w), gf_view(g_t), p);
+    _fourier_with_plan<0>(gf_const_view(g_w), gf_view(g_t), p, moments...);
 
     g_tr[_, r] = g_t;
   }
