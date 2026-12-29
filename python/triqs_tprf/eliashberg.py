@@ -487,7 +487,7 @@ def construct_gamma_singlet_rpa(U_d, U_m, phi_d_wk, phi_m_wk):
     """
     gamma_singlet = 0.0 * phi_d_wk.copy()
 
-    gamma_singlet.data[:] = 3 * np.conjugate(phi_m_wk.data) + np.conjugate(phi_d_wk.data)
+    gamma_singlet.data[:] = 3 * np.conjugate(phi_m_wk.data) - np.conjugate(phi_d_wk.data)
     gamma_singlet.data[:] = gamma_singlet.data.transpose([0, 1, 4, 3, 2, 5])
 
     gamma_singlet.data[:] += 0.5 * U_d + 1.5 * U_m

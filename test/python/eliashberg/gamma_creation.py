@@ -13,6 +13,17 @@ from triqs_tprf.eliashberg import (
 )
 
 
+def test_single_level_rpa_signs():
+    # For one level at zero energy, chi0(0) = -f'(0) = beta/4 per spin.
+    p = ParameterCollection(dim=1, norb=1, t=0., mu=0., beta=2., U=1.,
+                            Up=0., J=0., Jp=0., nk=1, nw=64)
+    rpa = create_eliashberg_ingredients(p)
+    zero = (p.nw - 1, 0, 0, 0, 0, 0)
+    np.testing.assert_allclose(rpa.chi_m.data[zero], 1., atol=1e-12, rtol=0)
+    np.testing.assert_allclose(rpa.chi_d.data[zero], 1/3, atol=1e-12, rtol=0)
+    np.testing.assert_allclose(rpa.gamma.data[zero], 2 + 3 - 1/3, atol=1e-12, rtol=0)
+
+
 def test_phi_wk_mesh_type(chi_d, U_d):
     phi_d_wk = construct_phi_wk(chi_d, U_d)
     assert type(phi_d_wk.mesh) == MeshProduct
@@ -66,6 +77,7 @@ def test_gamma_triplet_constant_only(chi_d, chi_m, U_d, U_m):
     np.testing.assert_equal(gamma_triplet.data[0, 0], benchmark_value)
 
 if __name__ == "__main__":
+    test_single_level_rpa_signs()
     p = ParameterCollection(
         dim=2,
         norb=2,
