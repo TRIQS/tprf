@@ -24,6 +24,7 @@
 
 #include "eliashberg.hpp"
 #include <omp.h>
+#include <type_traits>
 #include "../mpi.hpp"
 
 #include "gf.hpp"
@@ -187,6 +188,24 @@ std::tuple<chi_Dtr_t, chi_r_t> dynamic_and_constant_to_tr(chi_Dwk_vt Gamma_pp_dy
     return {Gamma_pp_dyn_tr, Gamma_pp_const_r}; 
 }
 
+// A Krylov vector need not have a physical high-frequency tail. Use exactly
+// the same finite frequency sum as eliashberg_product for the static vertex.
+static e_r_t matsubara_contact(chi_r_vt Gamma_pp_const_r, g_wr_cvt F_wr) {
+  auto const &[wmesh, rmesh] = F_wr.mesh();
+  auto F_sum = make_gf(rmesh, F_wr.target());
+  F_sum *= 0.;
+  auto _ = all_t{};
+  for (long n = 0; n < wmesh.size(); ++n) F_sum.data() += F_wr.data()(n, _, _, _);
+  F_sum /= wmesh.beta();
+
+  auto delta_r = make_gf(rmesh, F_wr.target());
+  delta_r *= 0.;
+  for (auto r : rmesh)
+    for (auto [c, a, d, b] : Gamma_pp_const_r.target_indices())
+      delta_r[r](a, b) -= 0.5 * Gamma_pp_const_r[r](c, a, d, b) * F_sum[r](d, c);
+  return delta_r;
+}
+
 e_r_t eliashberg_constant_gamma_f_product(chi_r_vt Gamma_pp_const_r, g_tr_t F_tr) {
 
   auto _ = all_t{};
@@ -269,13 +288,20 @@ delta_out_t eliashberg_product_fft_template(chi_t Gamma_pp_dyn_tr, chi_r_vt Gamm
 
   auto F_wk = eliashberg_g_delta_g_product(g_wk, delta_wk);
   auto F_wr = fourier_wk_to_wr(F_wk);
-  auto F_tr = fourier_wr_to_tr(F_wr);
+  auto F_tr = [&] {
+    if constexpr (std::is_same_v<delta_out_t, g_wk_t>) {
+      // Zero-pad the trial vector, not the physical interaction. F(tau=0)
+      // is then the finite Matsubara sum, also for the static contraction.
+      auto shape = F_wr.target_shape();
+      auto moments = nda::zeros<dcomplex>(3, shape[0] * shape[1]);
+      return fourier_wr_to_tr_general_target(g_wr_cvt{F_wr}, -1, moments);
+    } else {
+      return fourier_wr_to_tr(F_wr);
+    }
+  }();
 
   auto delta_tr_out = eliashberg_dynamic_gamma_f_product(Gamma_pp_dyn_tr, F_tr);
   auto delta_r_out = eliashberg_constant_gamma_f_product(Gamma_pp_const_r, F_tr);
-
-  // FIXME
-  // This raises warnings when used with random delta input, e.g. eigenvalue finder
   auto delta_wr_out = fourier_tr_to_wr(delta_tr_out);
   // Combine dynamic and constant part
   auto _ = all_t{};
@@ -301,9 +327,11 @@ delta_out_t eliashberg_product_fft_constant_template(chi_r_vt Gamma_pp_const_r,
 
   auto F_wk = eliashberg_g_delta_g_product(g_wk, delta_wk);
   auto F_wr = fourier_wk_to_wr(F_wk);
-  auto F_tr = fourier_wr_to_tr(F_wr);
-
-  auto delta_r_out = eliashberg_constant_gamma_f_product(Gamma_pp_const_r, F_tr);
+  e_r_t delta_r_out;
+  if constexpr (std::is_same_v<delta_out_t, g_wk_t>)
+    delta_r_out = matsubara_contact(Gamma_pp_const_r, F_wr);
+  else
+    delta_r_out = eliashberg_constant_gamma_f_product(Gamma_pp_const_r, fourier_wr_to_tr(F_wr));
   auto delta_k_out = make_gf_from_fourier<0>(delta_r_out);
 
   auto delta_wk_out = make_gf(F_wk);
